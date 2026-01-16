@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幸运数字抽取器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+        }
+
+        .range-inputs {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        label {
+            font-size: 1.2rem;
+            color: #555;
+            margin-bottom: 8px;
+        }
+
+        input {
+            padding: 12px 20px;
+            font-size: 1.2rem;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            width: 120px;
+            text-align: center;
+            transition: border 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .number-display {
+            font-size: 8rem; /* 大号显示数字 */
+            font-weight: bold;
+            color: #333;
+            margin: 40px 0;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.3s;
+        }
+
+        .number-display.rolling {
+            color: #667eea;
+            animation: pulse 0.2s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        #toggleBtn {
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #toggleBtn:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+
+        #toggleBtn:active {
+            transform: translateY(0);
+        }
+
+        .error-message {
+            color: #e53e3e;
+            margin-top: 10px;
+            font-size: 1rem;
+        }
+
+        /* 响应式适配 */
+        @media (max-width: 600px) {
+            .number-display {
+                font-size: 5rem;
+            }
+            
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            #toggleBtn {
+                padding: 12px 30px;
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>幸运数字抽取器</h1>
+        
+        <div class="range-inputs">
+            <div class="input-group">
+                <label for="minNum">起始数字</label>
+                <input type="number" id="minNum" value="1" min="0">
+            </div>
+            <div class="input-group">
+                <label for="maxNum">结束数字</label>
+                <input type="number" id="maxNum" value="100" min="0">
+            </div>
+        </div>
+
+        <div id="numberDisplay" class="number-display">0</div>
+        
+        <button id="toggleBtn">开始抽取</button>
+        <div class="error-message" id="errorMessage"></div>
+    </div>
+
+    <script>
+        // 获取DOM元素
+        const minNumInput = document.getElementById('minNum');
+        const maxNumInput = document.getElementById('maxNum');
+        const numberDisplay = document.getElementById('numberDisplay');
+        const toggleBtn = document.getElementById('toggleBtn');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // 全局变量
+        let isRolling = false; // 是否正在滚动
+        let rollInterval = null; // 滚动定时器
+        let minNum = 1;
+        let maxNum = 100;
+
+        // 初始化
+        updateNumberRange();
+
+        // 监听输入框变化
+        minNumInput.addEventListener('input', updateNumberRange);
+        maxNumInput.addEventListener('input', updateNumberRange);
+
+        // 按钮点击事件
+        toggleBtn.addEventListener('click', toggleRolling);
+
+        // 更新数字范围
+        function updateNumberRange() {
+            // 清除错误提示
+            errorMessage.textContent = '';
+            
+            // 获取并验证输入值
+            const min = parseInt(minNumInput.value);
+            const max = parseInt(maxNumInput.value);
+
+            // 验证输入有效性
+            if (isNaN(min) || isNaN(max)) {
+                errorMessage.textContent = '请输入有效的数字';
+                return false;
+            }
+            
+            if (min >= max) {
+                errorMessage.textContent = '起始数字必须小于结束数字';
+                return false;
+            }
+
+            minNum = min;
+            maxNum = max;
+            return true;
+        }
+
+        // 开始/暂停滚动
+        function toggleRolling() {
+            // 先验证数字范围
+            if (!updateNumberRange()) {
+                return;
+            }
+
+            if (isRolling) {
+                // 暂停滚动
+                clearInterval(rollInterval);
+                toggleBtn.textContent = '开始抽取';
+                numberDisplay.classList.remove('rolling');
+            } else {
+                // 开始滚动
+                startRolling();
+                toggleBtn.textContent = '停止抽取';
+                numberDisplay.classList.add('rolling');
+            }
+            
+            isRolling = !isRolling;
+        }
+
+        // 数字滚动逻辑
+        function startRolling() {
+            // 清除之前的定时器（防止重复）
+            clearInterval(rollInterval);
+            
+            // 设置定时器，快速更新数字
+            rollInterval = setInterval(() => {
+                // 生成随机数
+                const randomNum = Math.floor(Math.random() * (maxNum - minNum + 1)) + minNum;
+                numberDisplay.textContent = randomNum;
+            }, 50); // 每50毫秒更新一次，形成滚动效果
+        }
+
+        // 页面卸载时清除定时器
+        window.addEventListener('beforeunload', () => {
+            clearInterval(rollInterval);
+        });
+    </script>
+</body>
+</html>
